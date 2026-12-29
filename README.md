@@ -1,8 +1,10 @@
-# 音璃 · QQ 音乐本地歌词
+# QQ 音乐本地歌词（音璃）
 
-<img src="icon.png" width="96" alt="音璃插件图标">
+<img src="icon.png" width="96" alt="QQ 音乐本地歌词插件图标">
 
-独立的 [SuperLyricX](https://github.com/HChenX/SuperLyricX) 插件，适用于 SuperLyricX 1.0.0（100）、插件 API 1，版本 1.0.0，版本码 100。作用域仅限 `com.tencent.qqmusic`。插件可独立使用，不要求安装音璃 APK，也不会替换音璃。
+**适用于 QQ 音乐 App（`com.tencent.qqmusic`）的 [SuperLyricX](https://github.com/HChenX/SuperLyricX) 歌词插件，不是独立音乐播放器。**
+
+需要安装 QQ 音乐和 SuperLyricX 1.0.0（100，插件 API 1）。当前插件版本 1.0.1（101），作用域仅限 `com.tencent.qqmusic`。不要求安装音璃 APK，也不会替换音璃；安装后在 QQ 音乐播放歌曲时由 SuperLyricX 显示歌词。
 
 ## 功能
 
@@ -15,7 +17,7 @@
 
 ## 安装
 
-1. SuperLyricX 的插件页点右上角「+」，选择「本地导入 .slxp」，选择 `io.github.whitemoon319.slx.yinli-v1.0.0.slxp`。
+1. SuperLyricX 的插件页点右上角「+」，选择「本地导入 .slxp」，选择 `io.github.whitemoon319.slx.yinli-v1.0.1.slxp`。
 2. 启用插件并同意添加 QQ 音乐作用域。保留系统框架作用域。
 3. 在歌曲暂停后强行停止并重新打开 QQ 音乐。首次运行在后台扫描 APK，后续使用宿主缓存。
 4. 若同时安装音璃并开启 SuperLyric 同步，想单独验证插件可临时关闭音璃的「SuperLyric 同步」后重启 QQ 音乐。
@@ -57,7 +59,7 @@ bash test.sh /path/to/qq21.apk /path/to/qq20.apk
 ```sh
 slx=$(pm path com.hchen.superlyricx | sed -n '1s/^package://p')
 CLASSPATH="$slx:$PWD/device.jar" app_process /system/bin Device \\
-  "$PWD/io.github.whitemoon319.slx.yinli-v1.0.0.slxp" \\
+  "$PWD/io.github.whitemoon319.slx.yinli-v1.0.1.slxp" \\
   "$PWD/qq21.apk" "$PWD/qq20.apk"
 ```
 
