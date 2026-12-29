@@ -21,4 +21,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SuperLyricX-Plugin-Template"
+rootProject.name = "io.github.whitemoon319.slx.yinli"

@@ -11,7 +11,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.slx.sample"
+    namespace = "io.github.whitemoon319.slx.yinli"
     compileSdk = 36
 
     defaultConfig {
@@ -265,11 +265,8 @@ abstract class PluginLicenseHeaderTask : DefaultTask() {
 
 private val defaultTemplateLicenseHeader = """
 /*
- * Copyright (c) 2026 HChenX
- *
- * Licensed under the MIT License. See LICENSE in the project root for details.
- *
- * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 WhiteMoon319
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 """.trimIndent()
 
