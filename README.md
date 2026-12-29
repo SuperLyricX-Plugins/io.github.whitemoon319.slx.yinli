@@ -1,40 +1,68 @@
-# SuperLyricX Plugin Template
+# 音璃 · QQ 音乐本地歌词
 
-Official `.slxp` plugin development template for [SuperLyricX](https://github.com/HChenX/SuperLyricX).
+<img src="icon.png" width="96" alt="音璃插件图标">
 
-## Core Principles
+独立的 [SuperLyricX](https://github.com/HChenX/SuperLyricX) 插件，适用于 SuperLyricX 1.0.0（100）、插件 API 1，版本 1.0.0，版本码 100。作用域仅限 `com.tencent.qqmusic`。插件可独立使用，不要求安装音璃 APK，也不会替换音璃。
 
-- **Unified HookTool 4.0 Toolchain**: Write hooks directly using `HookTool 4.0` DSL (`hook(...) { method(...) { before/after } }`, `Reflect.*`, `HookFactory`) — **no DexKit wrapper required** for unobfuscated classes! Use `context.dexKit` ONLY when locating obfuscated descriptors, then still hook via HookTool 4.0.
-- **Strict Kind Boundaries & Decoupled `APP_HOOK` Auto-Hold**:
-  - **`APP_HOOK`**: Runs only inside target music app processes (`entries.resolver` is disallowed). Pure `APP_HOOK` plugins can declare `appHookPolicy` in `slxp-plugin-manifest.json` (and/or call `context.bridge.setAutoHoldPolicy(...)` dynamically) so SuperLyricX holds its built-in online/audio search on track switch without needing a companion `RESOLVER` class.
-  - **`RESOLVER`**: Runs only inside SuperLyricX's isolated `:plugin` process with zero LSPosed scopes (`entries.appHook`, `appHookPolicy`, and hook-only permissions `HOOK_TARGET_APP` / `DEXKIT` are strictly forbidden).
-  - **`HYBRID`**: Use when a plugin combines lightweight in-app hooks with an isolated `:plugin` resolver — `AppHookPlugin` can forward extracted song IDs/tokens to its own `LyricResolverPlugin.onAppHookMessage(...)` via `context.bridge.sendToResolver(...)` (authenticated and relayed by `system_server`) so network fetches run outside the target music app.
-- **Explicit Scope Declaration**: Every plugin (both `APP_HOOK`/`HYBRID` and `RESOLVER`) **must** declare non-empty `targetPackages` in `slxp-plugin-manifest.json`.
-  - For `APP_HOOK`/`HYBRID`: list concrete music app packages; SuperLyricX proactively prompts the user and uses libxposed 102 `requestScope` on install/enable, and automatically calls `removeScope` (reference-counted) on disable/uninstall.
-  - For `RESOLVER`: list concrete packages or `["*"]`; SuperLyricX checks conflicts without requesting LSPosed hook scopes.
-- **Organic Engine Interaction & Single Publisher**: Plugins never publish directly to `SuperLyricApi` v3/v4. Plugins submit lyrics (`submitLyric`/`submitRawLyric`), hold tracks (`holdTrack`), borrow core online lookup (`fetchOnlineLyrics`), opt into core offset calibration, or delegate back to core (`Proceed`/`releaseToCore`), while SuperLyricX arbitrates and remains the sole publisher.
-- **Zero-PR Organization Publishing**: Submit a one-time onboarding issue at [SuperLyricX-Plugins/submission](https://github.com/SuperLyricX-Plugins/submission) to receive your dedicated repository `SuperLyricX-Plugins/<plugin-id>` with `maintain` permissions. Every GitHub Release containing a `.slxp` asset is indexed automatically!
+## 功能
 
-## Quick Start
+- 读取 QQ 音乐已解析的逐行或逐字主歌词，通过 SuperLyricX 插件接口提交；状态栏、灵动岛等接收端仍由 SuperLyricX 发布。
+- 切歌时先暂缓核心在线匹配。默认等待 3.5 秒，缺词时保持静默；可在设置中开启超时后交由核心匹配，并调整等待时间。
+- 本轮插件不申请网络权限、不调用在线取词，节省重复请求。QQ 自身歌词下载、音璃的联网补词、其他插件和核心未交给插件的曲目不受这项设置控制。
+- 同时观察 QQ 歌词回调和 SuperLyricX 当前歌曲。媒体时长、歌曲标识或封面等信息延迟更新时重新核对和补交，避免切歌后旧歌词残留或无歌词。
+- QQ 未提供主歌词时，默认按当前曲目的精确键读取音璃手动歌词或已有本地缓存，可在设置中关闭。不会枚举其他曲目、生成歌词库或下载未缓存的歌曲。
+- 通过运行中的 APK 的 DEX 结构发现歌词加载器、通知方法、歌曲字段和播放环境，不锁定 QQ 安装包哈希；存在冲突或不完整时停用不安全的接入。
 
-1. Request your org repository via [SuperLyricX-Plugins/submission](https://github.com/SuperLyricX-Plugins/submission) (or click **Use this template** for local experiments).
-2. Edit `slxp-plugin-manifest.json` (`id` must match your org repo name, e.g., `com.example.slx.applemusic`, and declare non-empty `targetPackages`).
-3. Implement `AppHookPlugin` (with HookTool 4.0 DSL) and/or `LyricResolverPlugin` under `src/main/kotlin/`.
-4. Build your `.slxp` package:
+## 安装
+
+1. SuperLyricX 的插件页点右上角「+」，选择「本地导入 .slxp」，选择 `io.github.whitemoon319.slx.yinli-v1.0.0.slxp`。
+2. 启用插件并同意添加 QQ 音乐作用域。保留系统框架作用域。
+3. 在歌曲暂停后强行停止并重新打开 QQ 音乐。首次运行在后台扫描 APK，后续使用宿主缓存。
+4. 若同时安装音璃并开启 SuperLyric 同步，想单独验证插件可临时关闭音璃的「SuperLyric 同步」后重启 QQ 音乐。
+
+## 兼容和隐私
+
+现有运行时发现和隔离测试覆盖 QQ 音乐 20.7.5.8、21.0.7.8 arm64。歌词、歌曲信息与播放环境都会动态定位，其他版本在结构匹配时可能启用；新版本仍可能需要规则更新。QQ 主进程中的检查在播放期间会增加少量唤醒。
+
+读取顺序是 QQ 已加载的歌词对象、音璃精确匹配的手动歌词或缓存。发现时会核对歌曲、歌手与已知时长，不读取账号或音频。首次缓存扫描约需数秒。逐字数据不完整时保留逐行歌词。翻译和音译独立映射与跨 QQ 版本的完整验证尚未包含。
+
+日志出现 `QQ lyric listener ready (HookTool 4)` 表示注册成功；`Local lyric accepted, lines=… source=qq` 或 `source=cache` 表示宿主接受了对应的本地歌词。`Local lyric: waiting for local document` 表示当前尚无可用歌词。必要时停用插件并重启 QQ 音乐即可恢复默认路径。
+
+## 本地构建与验证
+
+源码使用 Java、一个调用官方 HookTool 接口的 Kotlin 桥接文件和普通清单。图标为 512×512 PNG，源程序在 `icon/IconRender.java`，无字体或外部图形依赖。
+
+命令行构建需要 JDK 21（编译）、Android SDK 35、d8、Kotlin CLI 2.1.20 和 Python 3。依赖只用于编译和测试，不打入插件：
+
+- SuperLyricX 插件 API 源文件，基准提交 `2c229b4b77d3a7bc0fb6cfe390dea631629949ec`
+- HookTool 4.0.0（`hooktool-kt`、`hooktool-xposed`）
+- libxposed API 102.0.0 与 DexKit 2.3.1
 
 ```bash
-./gradlew packageSlxp
+export HOST_SRC=/path/to/SuperLyricX
+export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+export XPOSED_JAR=/path/to/api-102.0.0.jar
+export HOOK_KT=/path/to/hooktool-kt.jar
+export HOOK_XP=/path/to/hooktool-xposed.jar
+export DEXKIT_JAR=/path/to/dexkit-2.3.1.jar
+export KOTLIN_STDLIB=/path/to/kotlin-stdlib.jar
+bash sdk.sh
+bash test.sh /path/to/qq21.apk /path/to/qq20.apk
 ```
 
-The output `.slxp` archive and `.sha256` checksum are written to `build/outputs/slxp/`.
+也可以使用官方模板构建：在仓库根目录运行 `./gradlew checkLicenseHeaders packageSlxp`，使用 JDK 21、Gradle 9.8 和 Android SDK 36。模板的构建脚本、工作流与许可证源自 HChenX/SuperLyricX-Plugin-Template（d837c35），原始 MIT 许可见 `LICENSE.template`。
 
-5. Test locally in SuperLyricX via **Plugins -> Top-right `+` (Import `.slxp`)**.
-6. Push a Git tag (e.g. `git tag v1.0.0 && git push --tags`) to publish your GitHub Release — `SuperLyricX-Plugins/submission` automatically validates and updates `index.json`!
+`BUILD_DEVICE_TESTS=1 bash sdk.sh` 生成 `build/device.jar`。该隔离程序使用官方源码中的校验器、过滤加载器和手机安装的 SuperLyricX，只在 Android shell（UID 2000）运行。把 `device.jar`、`.slxp` 和两版 QQ 安装包放入临时目录，设置只读后运行：
 
-## License & Automatic Copyright Headers
+```sh
+slx=$(pm path com.hchen.superlyricx | sed -n '1s/^package://p')
+CLASSPATH="$slx:$PWD/device.jar" app_process /system/bin Device \\
+  "$PWD/io.github.whitemoon319.slx.yinli-v1.0.0.slxp" \\
+  "$PWD/qq21.apk" "$PWD/qq20.apk"
+```
 
-- This template repository is licensed under the **[MIT License](./LICENSE)**.
-- Plugins created from this template are free to use any open-source license you prefer (MIT, Apache-2.0, GPL-3.0, etc.) — update `LICENSE` and `defaultTemplateLicenseHeader` in `build.gradle.kts` accordingly.
-- Automatic copyright header tasks are built in:
-  - `./gradlew applyLicenseHeaders` — inserts or updates the SPDX copyright header across all `.kt`/`.java` files under `src/`.
-  - `./gradlew checkLicenseHeaders` — verifies all source files carry the expected header (also runs as part of `./gradlew check`).
+测试目录还需允许 shell 创建 `sample` 子目录。设备测试验证真实 APK 的反射绑定，并用模拟桥接验证监听注册、回声/静音时长、切歌、缺失回调和本地缓存。不会连接真实歌词接收端或修改 QQ 播放队列。
+
+## 许可
+
+插件源码使用 GPL-3.0-only，`LICENSE` 为完整条款。`DexScan.java` 来自 [音璃 v2.5.1](https://github.com/WhiteMoon319/Yinli/tree/v2.5.1)，已迁移包名。SuperLyricX API、HookTool、libxposed、DexKit 和 QQ 音乐安装包不随插件分发。
