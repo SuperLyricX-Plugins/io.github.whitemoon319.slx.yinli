@@ -4,7 +4,7 @@
 
 **适用于 QQ 音乐 App（`com.tencent.qqmusic`）的 [SuperLyricX](https://github.com/HChenX/SuperLyricX) 歌词插件，不是独立音乐播放器。**
 
-需要安装 QQ 音乐和 SuperLyricX 1.0.0（100，插件 API 1）。当前插件版本 1.0.1（101），作用域仅限 `com.tencent.qqmusic`。不要求安装音璃 APK，也不会替换音璃；安装后在 QQ 音乐播放歌曲时由 SuperLyricX 显示歌词。
+需要安装 QQ 音乐和 SuperLyricX 1.0.0（100，插件 API 1）。当前插件版本 [1.0.2（102）](CHANGELOG.md)，作用域仅限 `com.tencent.qqmusic`。不要求安装音璃 APK，也不会替换音璃；安装后在 QQ 音乐播放歌曲时由 SuperLyricX 显示歌词。
 
 ## 功能
 
@@ -17,7 +17,7 @@
 
 ## 安装
 
-1. SuperLyricX 的插件页点右上角「+」，选择「本地导入 .slxp」，选择 `io.github.whitemoon319.slx.yinli-v1.0.1.slxp`。
+1. SuperLyricX 的插件页点右上角「+」，选择「本地导入 .slxp」，选择 `io.github.whitemoon319.slx.yinli-v1.0.2.slxp`。
 2. 启用插件并同意添加 QQ 音乐作用域。保留系统框架作用域。
 3. 在歌曲暂停后强行停止并重新打开 QQ 音乐。首次运行在后台扫描 APK，后续使用宿主缓存。
 4. 若同时安装音璃并开启 SuperLyric 同步，想单独验证插件可临时关闭音璃的「SuperLyric 同步」后重启 QQ 音乐。
@@ -36,7 +36,7 @@
 
 命令行构建需要 JDK 21（编译）、Android SDK 35、d8、Kotlin CLI 2.1.20 和 Python 3。依赖只用于编译和测试，不打入插件：
 
-- SuperLyricX 插件 API 源文件，基准提交 `2c229b4b77d3a7bc0fb6cfe390dea631629949ec`
+- SuperLyricX 插件 API 源文件，基准提交 `c58d561e94ed099d8df640ff819ac5a29ec74bf5`
 - HookTool 4.0.0（`hooktool-kt`、`hooktool-xposed`）
 - libxposed API 102.0.0 与 DexKit 2.3.1
 
@@ -52,14 +52,31 @@ bash sdk.sh
 bash test.sh /path/to/qq21.apk /path/to/qq20.apk
 ```
 
-也可以使用官方模板构建：在仓库根目录运行 `./gradlew checkLicenseHeaders packageSlxp`，使用 JDK 21、Gradle 9.8 和 Android SDK 36。模板的构建脚本、工作流与许可证源自 HChenX/SuperLyricX-Plugin-Template（d837c35），原始 MIT 许可见 `LICENSE.template`。
+### 官方模板与同版本依赖刷新
+
+构建脚本和工作流已同步至 [SuperLyricX-Plugin-Template 的 f2f55fa](https://github.com/HChenX/SuperLyricX-Plugin-Template/tree/f2f55fa74f7abf15ffc5af7ee3f98e761dd8a1a3)，保留插件自己的命名空间、GPL 源码头与 [模板 MIT 许可](LICENSE.template)。使用 JDK 21、Gradle Wrapper 9.8 和 Android SDK 36 构建。
+
+```bash
+./gradlew --refresh-dependencies checkLicenseHeaders packageSlxp
+python3 -B -m unittest discover -s tests -p 'test_*.py'
+```
+
+宿主的 `com.github.HChenX:SuperLyricX:1.0.0` 已在版本号不变的情况下重新发布。若以前在 Maven Local 发布过同坐标的旧副本，请先移走该版本目录，或用新源码重新发布到本地。`mavenLocal()` 的解析顺序早于 JitPack。使用 `sdk.sh` 时，`HOST_SRC` 也要指向更新后的宿主源码。宿主提供的 API 只用于编译，不打入插件。
+
+### 更新日志与打包
+
+修改 `slxp-plugin-manifest.json` 中的 `version` 和 `versionCode` 后，请在 [CHANGELOG.md](CHANGELOG.md) 中添加对应的 `## [版本号]` 和非空正文。标题中的版本号与 `version` 一致，例如 `## [1.0.2]`。缺少文件、版本不匹配或正文为空都会阻止打包。
+
+Gradle 在 `build/outputs/slxp/` 输出 `.slxp`、`.slxp.sha256` 和 `release-notes.md`。命令行脚本默认输出到 `build/`，可用 `SLXP_OUT` 指定其他目录。两种方式都只把当前版本正文写入包内 `changelog.md`，并将它列入 `META-INF/SHA256SUMS`。发布工作流读取 `release-notes.md` 作为 GitHub Release 正文。
+
+### 设备隔离测试
 
 `BUILD_DEVICE_TESTS=1 bash sdk.sh` 生成 `build/device.jar`。该隔离程序使用官方源码中的校验器、过滤加载器和手机安装的 SuperLyricX，只在 Android shell（UID 2000）运行。把 `device.jar`、`.slxp` 和两版 QQ 安装包放入临时目录，设置只读后运行：
 
 ```sh
 slx=$(pm path com.hchen.superlyricx | sed -n '1s/^package://p')
-CLASSPATH="$slx:$PWD/device.jar" app_process /system/bin Device \\
-  "$PWD/io.github.whitemoon319.slx.yinli-v1.0.1.slxp" \\
+CLASSPATH="$slx:$PWD/device.jar" app_process /system/bin Device \
+  "$PWD/io.github.whitemoon319.slx.yinli-v1.0.2.slxp" \
   "$PWD/qq21.apk" "$PWD/qq20.apk"
 ```
 
