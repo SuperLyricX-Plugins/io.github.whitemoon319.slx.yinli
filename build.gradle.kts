@@ -56,6 +56,9 @@ abstract class PackageSlxpTask : DefaultTask() {
     @get:InputFile
     abstract val iconFile: RegularFileProperty
 
+    @get:InputFile
+    abstract val changelogFile: RegularFileProperty
+
     @get:Optional
     @get:InputDirectory
     abstract val assetsDir: DirectoryProperty
@@ -78,6 +81,14 @@ abstract class PackageSlxpTask : DefaultTask() {
             ?: error("manifest.json missing 'id'")
         val version = (manifestMap["version"] as? String)?.trim()
             ?: error("manifest.json missing 'version'")
+
+        val changelogRaw = changelogFile.get().asFile.takeIf { it.isFile }?.readText(Charsets.UTF_8)
+            ?: error("Missing CHANGELOG.md! Add a '## [$version]' section describing this release before packaging.")
+        val versionChangelog = extractVersionChangelog(changelogRaw, version)
+            ?: error(
+                "Missing or empty changelog entry for version '$version' in CHANGELOG.md!\n" +
+                    "Add a non-empty '## [$version]' section matching manifest.version before packaging to avoid publishing stale release notes.",
+            )
 
         val sdkDir = File(sdkDirPath.get())
         val buildToolsDir = File(sdkDir, "build-tools")
@@ -126,6 +137,7 @@ abstract class PackageSlxpTask : DefaultTask() {
 
         val entries = linkedMapOf<String, ByteArray>()
         entries["manifest.json"] = manifestText.toByteArray(Charsets.UTF_8)
+        entries["changelog.md"] = (versionChangelog + "\n").toByteArray(Charsets.UTF_8)
 
         val dexFiles = dexDir.listFiles { f -> f.isFile && f.name.endsWith(".dex") }
             ?.sortedBy { if (it.name == "classes.dex") 0 else 1 }
@@ -171,10 +183,30 @@ abstract class PackageSlxpTask : DefaultTask() {
 
         val archiveSha = sha256Hex(slxpFile.readBytes())
         File(outRoot, "${slxpFile.name}.sha256").writeText("$archiveSha  ${slxpFile.name}\n", Charsets.UTF_8)
+        File(outRoot, "release-notes.md").writeText("$versionChangelog\n", Charsets.UTF_8)
 
         logger.lifecycle("Packaged .slxp plugin: ${slxpFile.absolutePath}")
         logger.lifecycle("Size: ${slxpFile.length()} bytes")
         logger.lifecycle("SHA-256: $archiveSha")
+    }
+
+    private fun extractVersionChangelog(markdown: String, version: String): String? {
+        val escaped = Regex.escape(version)
+        val targetHeading = Regex(
+            """^##\s+(?:\[v?|v)?$escaped(?:\])?(?:\s+.*|\s*[-–—].*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val nextHeading = Regex("""^##\s+""")
+        val lines = markdown.replace("\r\n", "\n").lines()
+        val startIdx = lines.indexOfFirst { targetHeading.matches(it.trim()) }
+        if (startIdx < 0) return null
+        val section = mutableListOf<String>()
+        for (i in (startIdx + 1) until lines.size) {
+            if (nextHeading.containsMatchIn(lines[i].trimStart())) break
+            section.add(lines[i])
+        }
+        val cleaned = section.joinToString("\n").trim()
+        return cleaned.takeIf { it.isNotEmpty() }
     }
 
     private fun sha256Hex(bytes: ByteArray): String =
@@ -187,6 +219,7 @@ tasks.register<PackageSlxpTask>("packageSlxp") {
     dependsOn("assembleRelease")
 
     manifestFile.set(layout.projectDirectory.file("slxp-plugin-manifest.json"))
+    changelogFile.set(layout.projectDirectory.file("CHANGELOG.md"))
     aarFile.set(layout.buildDirectory.file("outputs/aar/${project.name}-release.aar"))
     extraJars.from(slxpBundle)
     val rootIconWebp = layout.projectDirectory.file("icon.webp")
