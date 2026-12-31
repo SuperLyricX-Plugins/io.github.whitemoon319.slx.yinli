@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "io.github.whitemoon319.slx.yinli",
   "name": "QQ 音乐本地歌词（音璃）",
-  "version": "1.0.2",
-  "versionCode": 102,
+  "version": "1.0.3",
+  "versionCode": 103,
   "apiVersion": 1,
   "minHostVersionCode": 100,
   "author": "WhiteMoon319",
@@ -39,6 +39,13 @@
       "default": 3500,
       "min": 1000,
       "max": 12000
+    },
+    {
+      "key": "estimate_words",
+      "type": "BOOLEAN",
+      "title": "逐行歌词估算逐字",
+      "summary": "QQ 主歌词或音璃缓存只有行时间时，按行时长分配字词高亮。已有逐字时间的歌词保持原样。",
+      "default": true
     },
     {
       "key": "yinli_cache",
