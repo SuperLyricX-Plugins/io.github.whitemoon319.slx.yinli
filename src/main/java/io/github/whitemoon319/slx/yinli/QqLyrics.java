@@ -160,6 +160,7 @@ public final class QqLyrics implements AppHookPlugin {
             if (lines.isEmpty()) {logOnce(doc==null?"waiting for local document":"no readable lines");return;}
             cache=true;
         }
+        if (context.getConfig().getBoolean("estimate_words",true)) lines=WordTiming.estimate(lines,t.getDurationMs());
         PluginLyricDoc output=Documents.fit(lines,t);
         if (output==null) {logOnce("document too large");return;}
         if (n!=sequence.get()) return;
@@ -174,7 +175,9 @@ public final class QqLyrics implements AppHookPlugin {
         boolean ok=bridge.submitLyric(LocalFirst.QQ,output,new SubmitOptions(0L,false,cache?"音璃 · 本地缓存":"音璃 · QQ 本地歌词"));
         if (ok) {
             lastId=output.getLyricId(); submittedDoc=cache?null:doc; delivered=true; reason=null;
-            context.getLogger().i("Local lyric accepted, lines="+lines.size()+" source="+(cache?"cache":"qq"));
+            int timed=0;
+            for (PluginLyricLine line:output.getLines()) if (!line.getWords().isEmpty()) timed++;
+            context.getLogger().i("Local lyric accepted, lines="+output.getLines().size()+" wordLines="+timed+" source="+(cache?"cache":"qq"));
         } else logOnce("declined by host");
     }
 }
