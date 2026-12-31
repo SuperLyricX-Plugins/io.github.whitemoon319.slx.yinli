@@ -59,10 +59,11 @@ class Playback extends Device {
         });
         var info=new android.content.pm.ApplicationInfo();info.sourceDir=archive;
         info.dataDir=new java.io.File(archive).getParent()+"/sample";
-        var opts=mock(PluginConfig.class,(p,m,a)->true);
+        var estimates=new AtomicBoolean(true);
+        var opts=mock(PluginConfig.class,(p,m,a)->!"estimate_words".equals(a[0]) || estimates.get());
         var parser=mock(PluginLyricParser.class,(p,m,a)->{
             if (!m.getName().equals("parse") || !"[00:00.00]sample".equals(a[0])) throw new AssertionError(m);
-            return new PluginLyricDoc(java.util.Collections.singletonList(new PluginLyricLine(0,1500,"sample")));
+            return new PluginLyricDoc(java.util.Collections.singletonList(new PluginLyricLine(42530,46230,"测试这行的时间分配好")));
         });
         AppHookContext hook=mock(AppHookContext.class,(p,m,a)->{
             switch(m.getName()) {
@@ -92,10 +93,14 @@ class Playback extends Device {
         source.set(new TrackSnapshot(QQ,"a","test A","artist","",66000L));
         var accepted=received.poll(3,TimeUnit.SECONDS);
         check(accepted!=null && accepted.getTitle().equals("test A"),"delayed metadata reached mock bridge");
+        check(accepted.getLines().get(0).getWords().size()==2,"QQ line-only document gets word timing");
+        estimates.set(false);
         event(listener.get(),a);Owner.self.current=b;event(listener.get(),b);
         source.set(new TrackSnapshot(QQ,"b","test B","artist","",66000L));
         accepted=received.poll(3,TimeUnit.SECONDS);
         check(accepted!=null && accepted.getTitle().equals("test B") && received.isEmpty(),"rapid switch publishes only the current track");
+        check(accepted.getLines().get(0).getWords().isEmpty(),"estimate switch keeps line-only timing");
+        estimates.set(true);
         source.set(new TrackSnapshot(QQ,"b","test B","artist","",66130L));
         accepted=received.poll(3,TimeUnit.SECONDS);
         check(accepted!=null && accepted.getDurationMs()==66130L,"resubmit after metadata duration settles without second lyric event");
@@ -112,7 +117,21 @@ class Playback extends Device {
         java.nio.file.Files.write(new java.io.File(root,key).toPath(),"{\"lrc\":\"[00:00.00]sample\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         source.set(new TrackSnapshot(QQ,"e","test E","artist","",66000L));
         accepted=received.poll(4,TimeUnit.SECONDS);
-        check(accepted!=null && accepted.getTitle().equals("test E") && accepted.getLines().get(0).getText().equals("sample"),"exact local cache hit without loader document");
+        check(accepted!=null && accepted.getTitle().equals("test E") && accepted.getLines().get(0).getText().equals("测试这行的时间分配好"),"exact local cache hit without loader document");
+        var row=accepted.getLines().get(0);
+        long cursor=42530;
+        StringBuilder joined=new StringBuilder();
+        for (var word:row.getWords()) {
+            if (word.getStartMs()!=cursor || word.getEndMs()<=cursor) throw new AssertionError("word boundary");
+            cursor=word.getEndMs(); joined.append(word.getText());
+        }
+        check(row.getWords().size()==10 && cursor==46230 && row.getText().contentEquals(joined),"cache: ten words fill 42530..46230 ms");
+        e.doc=new Doc();
+        var real=new Line("甲乙",42530);real.y=3700;
+        real.z.add(new Word("甲",42530,1100));real.z.add(new Word("乙",43630,2600));
+        e.doc.lines.add(real);event(listener.get(),e);
+        accepted=received.poll(3,TimeUnit.SECONDS);
+        check(accepted!=null && accepted.getLines().get(0).getWords().get(1).getStartMs()==43630,"late real QQ words replace cache estimates");
         b.doc.lines.clear();Owner.self.current=b;source.set(new TrackSnapshot(QQ,"b","test B","artist","",66000L));event(listener.get(),b);
         check(received.poll(850,TimeUnit.MILLISECONDS)==null,"missing lines submit nothing");
     }

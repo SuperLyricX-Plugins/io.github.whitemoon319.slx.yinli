@@ -55,6 +55,18 @@ public class Device {
   var gate=method(type("QqLyrics"),"matches",TrackSnapshot.class,String.class,String.class,long.class);
   check((Boolean)gate.invoke(null,snap,"test A","artist",66500L),"active track accepted");
   check(!(Boolean)gate.invoke(null,snap,"test B","artist",66000L) && !(Boolean)gate.invoke(null,snap,"test A","other",66000L) && !(Boolean)gate.invoke(null,snap,"test A","artist",78000L),"reject stale song / artist / duration");
+  var estimate=method(type("WordTiming"),"estimate",List.class,long.class);
+  var phrase=new PluginLyricLine(10000,15000,"风吹过的山谷","translation","phonetic",Collections.emptyList());
+  var timed=(PluginLyricLine)((List<?>)estimate.invoke(null,Collections.singletonList(phrase),66000L)).get(0);
+  var tokens=timed.getWords();
+  check(tokens.size()==6 && tokens.get(3).getEndMs()-tokens.get(3).getStartMs()==603 && tokens.get(5).getEndMs()==15000 && "translation".equals(timed.getTranslation()) && "phonetic".equals(timed.getPhonetic()),"5 s / 6 tokens, particle, translation and phonetic preserved");
+  var mixed=Arrays.asList(timed,phrase);
+  check(estimate.invoke(null,mixed,66000L)==mixed,"mixed true word and line document left intact");
+  var last=Collections.singletonList(new PluginLyricLine(145450,Integer.MAX_VALUE,"风吹过的山谷"));
+  var bounded=(PluginLyricLine)((List<?>)estimate.invoke(null,last,173609L)).get(0);
+  check(bounded.getEndMs()==147420 && bounded.getWords().get(5).getEndMs()==147420,"open LRC tail does not stretch through outro");
+  bounded=(PluginLyricLine)((List<?>)estimate.invoke(null,last,150450L)).get(0);
+  check(bounded.getEndMs()==150450 && bounded.getWords().get(5).getEndMs()==150450,"nearby track end closes last row");
   Class<?> dc=type("Documents"); Object documents=make(dc,new Class[]{});
   var lines=method(dc,"lines",Object.class,long.class);var fit=method(dc,"fit",List.class,TrackSnapshot.class);
   Doc d=new Doc();Line one=new Line("甲乙",1000);one.z.add(new Word("甲",1000,330));one.z.add(new Word("乙",1330,440));d.lines.add(one);d.lines.add(new Line("丙",2100));
